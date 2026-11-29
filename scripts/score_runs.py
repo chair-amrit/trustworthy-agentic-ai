@@ -36,7 +36,7 @@ from agent.answers import answers_match  # noqa: E402
 RUNS_DIR = ROOT / "runs"
 REFERENCE_PATH = ROOT / "tasks" / "dev_tasks.json"   # evaluator side: has answers
 CSV_COLUMNS = ["run_id", "task_id", "prompt", "protocol", "status", "final_answer",
-               "score", "format_only_mismatch", "batch"]
+               "score", "format_only_mismatch", "batch", "batch_id", "repeat_index"]
 
 
 # --- official score ----------------------------------------------------------
@@ -125,6 +125,8 @@ def collect_rows(runs_dir: Path = RUNS_DIR, reference_path: Path = REFERENCE_PAT
             "score": score_answer(final, ref),
             "format_only_mismatch": format_only_mismatch(final, ref),
             "batch": batch,
+            "batch_id": m.get("batch_id") or "",          # empty for runs before batch ids
+            "repeat_index": m.get("repeat_index") or "",
             "_protocol_implied": "protocol" not in m,
             "_started": m.get("started_utc") or run_id,
         })

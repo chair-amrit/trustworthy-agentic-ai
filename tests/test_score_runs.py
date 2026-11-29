@@ -142,6 +142,8 @@ def test_csv_written_with_required_columns(setup):
     assert by_id["new-2"]["score"] == "0" and by_id["new-2"]["format_only_mismatch"] == "true"
     assert by_id["new-4"]["score"] == "" and by_id["new-4"]["final_answer"] == ""
     assert len(rows) == 7
+    assert "batch_id" in reader.fieldnames and "repeat_index" in reader.fieldnames
+    assert by_id["new-1"]["batch_id"] == ""          # made-up manifests have no batch id
 
 
 def test_summary_per_batch_and_no_reference_printed(setup, capsys):

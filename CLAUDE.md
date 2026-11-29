@@ -36,7 +36,9 @@ agents, and how do they relate to uncertainty and correctness during execution?
   pathscan.py (ast path scan, run flags, review list)
 - tests/ (pytest; tests/golden/fake_task_5.jsonl is the baseline fake-run log), scripts/
   (incl. make_agent_tasks.py: regenerates tasks/agent/ from tasks/dev_tasks.json;
-  run_real.py: real Gemini runs, --prompt/--protocol; run_fake.py; smoke_gemini.py),
+  run_real.py: real Gemini runs, --prompt/--protocol/--thinking/--max-output-tokens/--batch-id;
+  score_runs.py: official scores -> runs/scores.csv; uncertainty.py: per-task uncertainty
+  from repeated runs -> runs/uncertainty.csv; run_fake.py; smoke_gemini.py),
   tasks/dev_tasks.json (10 DABStep dev tasks with public answers; evaluator side only),
   tasks/agent/dabstep_dev.json (same tasks without answers; the only file the agent side loads),
   research/, docs/ (build spec)
@@ -56,9 +58,21 @@ agents, and how do they relate to uncertainty and correctness during execution?
 - Baseline harness (scripts/run_fake.py) runs a scripted fake model on DABStep task 5;
   the golden test uses it with prompt system_v0 and protocol v0. Replay not implemented.
 - Real runs: scripts/run_real.py --task <id> [--runs n] [--prompt system_v0|system_v1]
-  [--protocol v0|v1] (defaults system_v1, v1), backend GeminiLLM (llm.py, D3 settings).
+  [--protocol v0|v1] [--thinking minimal|low] [--max-output-tokens N] [--batch-id ID]
+  (defaults system_v1, v1, minimal, 1024 = D3), backend GeminiLLM (llm.py).
   Per run: runs/<run_id>.jsonl (steps), .calls.jsonl (API calls, linked by run_id+step),
-  .manifest.json (settings, protocol, prompt version + SHA-256, git commit, flags, result).
+  .manifest.json (settings incl. thinking_level/max_output_tokens, protocol, prompt version
+  + SHA-256, git commit, flags, result, batch_id, repeat_index 1..n, finish_reasons).
+  All runs of one invocation share one batch_id (default batch-<UTC time>).
+- Scoring (evaluator side, offline):
+  - scripts/score_runs.py: official score = answers.answers_match vs tasks/dev_tasks.json
+    for every manifest -> runs/scores.csv; per-batch summary (batch key = commit, model,
+    prompt, protocol, thinking, max_output_tokens). format_only_mismatch is a DIAGNOSTIC
+    (option letter, F-prefix, spaces, order), not a score. Never prints reference answers.
+  - scripts/uncertainty.py: from runs/scores.csv, per (batch_id, task_id):
+    uncertainty = 1 - share of the most common final answer; no answer counts as its own
+    value; answers compared as trimmed exact strings -> runs/uncertainty.csv. Runs
+    without batch_id are grouped by settings key. One run per group always gives 0.
   - Prompt system_v1 (src/agent/prompts/system_v1.txt): lists every file in data/context/
     and names manual.md and payments-readme.md as documentation; its task message drops
     v0's "data is available at data/context/payments.csv" sentence. system_v0 unchanged.
@@ -68,8 +82,10 @@ agents, and how do they relate to uncertainty and correctness during execution?
   - Error output shown to the model has absolute paths scrubbed (executor.py).
   - API retries on 429/500/503/504, network errors and timeouts (waits 5/15/45/90 s),
     120 s request timeout, max 12 requests/min.
-  - Exploratory pilot (kept, not confirmatory): 26 Nov v0 batch and 27 Nov system_v1
-    batch on the 10 dev tasks, 1/10 correct each.
+  - Exploratory pilot (kept, not confirmatory), all on the 10 exposed dev tasks, 1 run
+    each, all 1/10 correct (only task 5): 26 Nov v0; 27 Nov system_v1; 28 Nov system_v1 +
+    protocol v1; 28 Nov low thinking / 4096 tokens (5 max_steps, ~2x tokens).
+    No wrong answer was a format-only mismatch.
 - D5 decided 23 Nov 2026 (execution isolation): real runs happen on the Windows laptop.
   - The agent's working folder sits outside the repo.
   - Answer files are never inside the working folder.
@@ -95,6 +111,7 @@ agents, and how do they relate to uncertainty and correctness during execution?
     the code actually touched; tasks/dev_tasks.json (with answers) is still in the repo.
 - D3 decided 24 Nov 2026 (Track A only): gemini-3.1-flash-lite, Gemini API free tier,
   google-genai==3.6.1; temperature 1.0, thinking_level "minimal", max_output_tokens 1024.
+  28 Nov: after an exploratory low-thinking batch, repeated runs use minimal (D3 default).
   Track B's model is chosen after exams.
 - D1 decided 27 Nov 2026 (Track A only): protocol v1, see docs/DECISION_RECORD.md §11.
   Track B's action protocol is still open.

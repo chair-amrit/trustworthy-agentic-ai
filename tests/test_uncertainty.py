@@ -38,10 +38,29 @@ def test_all_no_answer_is_certain_no_answer():
     assert r["modal_answer"] == un.NO_ANSWER and r["uncertainty"] == 0.0 and r["no_answer_count"] == 2
 
 
-def test_answers_compared_as_trimmed_exact_strings():
-    rows = [_row("b1", 3, " 0.5 ", "1"), _row("b1", 3, "0.5", "1"), _row("b1", 3, "0.50", "1")]
+def test_equivalent_numbers_are_one_answer():
+    rows = [_row("b1", 3, " 0.5 ", "1"), _row("b1", 3, "0.5", "1"), _row("b1", 3, "0.50", "1"),
+            _row("b1", 3, "0.500000000000001", "1")]
     r = _by_key(un.compute(rows))[("b1", 3)]
-    assert (r["n_distinct_answers"], r["modal_answer"], r["uncertainty"]) == (2, "0.5", pytest.approx(1 / 3, abs=1e-6))
+    assert (r["n_distinct_answers"], r["modal_answer"], r["uncertainty"]) == (1, "0.5", 0.0)
+
+
+def test_equivalent_lists_in_any_order_are_one_answer():
+    rows = [_row("b1", 4, "1, 2, 3", "0"), _row("b1", 4, "3,2,1", "0"), _row("b1", 4, "1, 2", "0")]
+    r = _by_key(un.compute(rows))[("b1", 4)]
+    assert r["n_distinct_answers"] == 2 and r["modal_answer"] == "1, 2, 3"
+    assert r["uncertainty"] == pytest.approx(1 / 3, abs=1e-6)
+
+
+def test_non_equivalent_answers_stay_separate():
+    # case and option letters are NOT normalised by answers_match
+    rows = [_row("b1", 8, "NL", "1"), _row("b1", 8, "nl", "0"), _row("b1", 8, "A. NL", "0")]
+    assert _by_key(un.compute(rows))[("b1", 8)]["n_distinct_answers"] == 3
+
+
+def test_no_answer_never_merges_with_a_real_answer():
+    counts = un.equivalence_counts([un.NO_ANSWER, "x", un.NO_ANSWER, "x"])
+    assert counts == {un.NO_ANSWER: 2, "x": 2}
 
 
 def test_groups_by_batch_id_and_task():

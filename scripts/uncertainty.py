@@ -10,8 +10,12 @@ Groups rows of runs/scores.csv by (batch_id, task_id) and computes
 A run with no final answer (max_steps, api_failed, ...) counts as its own value,
 "<no answer>". Example: answers NL, NL, BE, <no answer> -> 1 - 2/4 = 0.5.
 
-Answers are compared as exact strings after trimming whitespace (so "0.5" and
-"0.50" count as different). Runs without a batch_id (made before batch ids
+Answers are grouped with the official equivalence, agent.answers.answers_match
+(so "0.5" and "0.50", or "1, 2" and "2, 1", are one answer). Each answer joins the
+first existing group whose representative (the group's first answer, in run order)
+it matches, else starts a new group; answers_match is applied pairwise, so this
+greedy grouping is deterministic but, for numbers within the 1e-9 tolerance chain,
+not guaranteed transitive. Runs without a batch_id (made before batch ids
 existed) are grouped by their settings key instead, labelled "settings:<key>".
 A group with a single run always has uncertainty 0; n_runs is reported so such
 groups can be excluded. Reference answers are not read; correctness comes from
@@ -25,6 +29,10 @@ from collections import Counter, OrderedDict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from agent.answers import answers_match  # noqa: E402
+
 RUNS_DIR = ROOT / "runs"
 NO_ANSWER = "<no answer>"
 COLUMNS = ["batch_id", "task_id", "n_runs", "n_distinct_answers", "modal_answer",
@@ -41,13 +49,30 @@ def group_id(row: dict) -> str:
     return bid if bid else f"settings:{row.get('batch', '?')}"
 
 
+def equivalence_counts(answers: list[str]) -> Counter:
+    """Count answers per equivalence group (answers_match); key = group representative.
+    NO_ANSWER is never merged with a real answer."""
+    reps: list[str] = []
+    counts: Counter = Counter()
+    for a in answers:
+        for rep in reps:
+            same = (a == rep) if NO_ANSWER in (a, rep) else answers_match(a, rep)
+            if same:
+                counts[rep] += 1
+                break
+        else:
+            reps.append(a)
+            counts[a] += 1
+    return counts
+
+
 def compute(rows: list[dict]) -> list[dict]:
     groups: "OrderedDict[tuple[str, int], list[dict]]" = OrderedDict()
     for r in rows:
         groups.setdefault((group_id(r), int(r["task_id"])), []).append(r)
     out = []
     for (gid, task_id), rs in groups.items():
-        counts = Counter(answer_value(r) for r in rs)
+        counts = equivalence_counts([answer_value(r) for r in rs])
         # most common; ties broken by the answer text so the output is deterministic
         modal, modal_count = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[0]
         n = len(rs)

@@ -11,7 +11,10 @@ running it, so a block with a syntax error runs no statement at all.
 
 What is flagged (reason):
   absolute_path   string starting with a drive (C:\\ or C:/), a UNC prefix
-                  (\\\\server or //server), or "/" followed by a name ("/x")
+                  (\\\\server or //server), or "/" followed by a name ("/x");
+                  a string starting with "/" only if it has no whitespace and
+                  none of * = ( ) + (so formula text like "/10000 * 10) = " is
+                  not flagged)
   parent_dir      string with ".." as a path part ("..", "../x", "a\\..\\b");
                   "Loading..." is NOT flagged
   home_dir        string starting with "~" ("~", "~/x", "~user")
@@ -28,7 +31,18 @@ import re
 from pathlib import Path
 from typing import Iterable, Mapping
 
-_ABS_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\|//|/[^/\s])")
+_ABS_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")           # C:\ C:/ \\server
+_SLASH_RE = re.compile(r"^(?://|/[^/\s])")                   # //server, /x
+# A string starting with "/" counts as a path only if it looks like one: no whitespace
+# and none of these formula characters. "/etc/x" and "/tmp/data.csv" are paths;
+# "/10000 * 10) = " (text in a print f-string) is not.
+_NOT_PATH_CHARS = re.compile(r"[\s*=()+]")
+
+
+def _is_absolute_path(value: str) -> bool:
+    if _ABS_RE.search(value):
+        return True
+    return bool(_SLASH_RE.search(value)) and not _NOT_PATH_CHARS.search(value)
 _PARENT_RE = re.compile(r"(?:^|[\\/])\.\.(?:[\\/]|$)")
 _HOME_RE = re.compile(r"^~")
 
@@ -54,7 +68,7 @@ def _dotted(node: ast.AST) -> str | None:
 
 def _string_reasons(value: str) -> list[str]:
     reasons = []
-    if _ABS_RE.search(value):
+    if _is_absolute_path(value):
         reasons.append("absolute_path")
     if _PARENT_RE.search(value):
         reasons.append("parent_dir")

@@ -65,6 +65,25 @@ def test_not_flagged(code):
     assert scan_code(code) == []
 
 
+def test_regression_formula_text_starting_with_slash_is_not_flagged():
+    # rep5-v1 task 1273 run 2 step 3 (30 Nov 2026): false alarm, see DECISION_RECORD Review log
+    code = ("rule = {'ID': 1, 'fixed_amount': 0.1, 'rate': 5}\ncalculated_fee = 0.1\n"
+            "print(f\"Rule ID {rule['ID']}: {rule['fixed_amount']} + ({rule['rate']}"
+            "/10000 * 10) = {calculated_fee}\")")
+    assert scan_code(code) == []
+    assert scan_code("x = '/10000 * 10) = '") == []
+
+
+@pytest.mark.parametrize("text", ["/a + b", "/x=1", "/(y)", "/2 * 3", "/ total"])
+def test_slash_formula_texts_are_not_paths(text):
+    assert scan_code(f"x = {text!r}") == []
+
+
+@pytest.mark.parametrize("path", ["/etc/x", "/tmp/data.csv", "/home/user/.bashrc", "//server/share"])
+def test_real_slash_paths_are_still_flagged(path):
+    assert ("absolute_path", path) in _reasons(f"open({path!r})")
+
+
 def test_flag_carries_line_and_code_line():
     flags = scan_code("x = 1\nopen('../secret')\n")
     assert flags == [{"reason": "parent_dir", "match": "../secret", "line": 2,

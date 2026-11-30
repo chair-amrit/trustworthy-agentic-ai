@@ -86,6 +86,8 @@ agents, and how do they relate to uncertainty and correctness during execution?
     each, all 1/10 correct (only task 5): 26 Nov v0; 27 Nov system_v1; 28 Nov system_v1 +
     protocol v1; 28 Nov low thinking / 4096 tokens (5 max_steps, ~2x tokens).
     No wrong answer was a format-only mismatch.
+  - Results: rep5-v1 (30 Nov 2026) summary in docs/results/rep5-v1_summary.md — 5/50
+    correct, exploratory.
 - D5 decided 23 Nov 2026 (execution isolation): real runs happen on the Windows laptop.
   - The agent's working folder sits outside the repo.
   - Answer files are never inside the working folder.

@@ -275,3 +275,9 @@ batches of 26–27 Nov are kept as an exploratory pilot.
    "Run code to check the data before giving a FINAL ANSWER." Logged as a format error.
 - Protocol v0 (baseline behaviour) is kept and remains the default for the golden test.
 - Also on 27 Nov 2026: HTTP 504 added to the retryable API statuses.
+
+**Review log**
+- 30 Nov 2026: rep5-v1 task 1273 run 2 step 3 flagged by the path scan for the string
+  '/10000 * 10) = ' in a print f-string. Reviewed: no outside access (only
+  data/context/fees.json opened, inputs unchanged). Not excluded. Known limitation: the scan
+  treats strings starting with '/' as paths.

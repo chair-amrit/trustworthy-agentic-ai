@@ -34,11 +34,16 @@ agents, and how do they relate to uncertainty and correctness during execution?
   workspace.py (per-run working folder, read-only inputs, checksums),
   tasks.py (agent-side loader, refuses tasks with "answer"),
   pathscan.py (ast path scan, run flags, review list)
+- src/eval/ (EVALUATOR SIDE; src/agent must never import it, tests enforce this):
+  checkpoints.py (30 checkpoint oracles from the feasibility study, true values computed from
+  data/dabstep context files; matchers), fee_rules.py (fee-rule matching helpers)
 - tests/ (pytest; tests/golden/fake_task_5.jsonl is the baseline fake-run log), scripts/
   (incl. make_agent_tasks.py: regenerates tasks/agent/ from tasks/dev_tasks.json;
   run_real.py: real Gemini runs, --prompt/--protocol/--thinking/--max-output-tokens/--batch-id;
   score_runs.py: official scores -> runs/scores.csv; uncertainty.py: per-task uncertainty
-  from repeated runs -> runs/uncertainty.csv; run_fake.py; smoke_gemini.py),
+  from repeated runs -> runs/uncertainty.csv; score_checkpoints.py: checkpoint hits ->
+  runs/checkpoints.csv; analyze_rep5.py: joins the three CSVs, Spearman (descriptive) and
+  figures -> docs/results/figures/; run_fake.py; smoke_gemini.py),
   tasks/dev_tasks.json (10 DABStep dev tasks with public answers; evaluator side only),
   tasks/agent/dabstep_dev.json (same tasks without answers; the only file the agent side loads),
   research/, docs/ (build spec)
@@ -71,8 +76,18 @@ agents, and how do they relate to uncertainty and correctness during execution?
     (option letter, F-prefix, spaces, order), not a score. Never prints reference answers.
   - scripts/uncertainty.py: from runs/scores.csv, per (batch_id, task_id):
     uncertainty = 1 - share of the most common final answer; no answer counts as its own
-    value; answers compared as trimmed exact strings -> runs/uncertainty.csv. Runs
+    value; answers grouped by answers_match equivalence -> runs/uncertainty.csv. Runs
     without batch_id are grouped by settings key. One run per group always gives 0.
+  - scripts/score_checkpoints.py: for runs of tasks 5, 49, 1305, 1753, 1871, 2697, a
+    checkpoint (src/eval/checkpoints.py) is hit if its true value appears in a code step's
+    printed stdout -> runs/checkpoints.csv (run_id, batch_id, task_id, checkpoint_id, hit,
+    first_step_hit, weak). Rules (2 Dec 2026, DECISION_RECORD §11): numbers at printed
+    precision with a floor of min(3, true sig. digits); sets exact in one printed group;
+    weak single-token checkpoints (5.3, 49.8, 2697.6) reported separately, not in the main
+    rate. "Not hit" = wrong OR not reached/printed. Never prints true values.
+  - scripts/analyze_rep5.py [--batch-id]: per task uncertainty, distinct answers, share
+    correct, main checkpoint hit rate; Spearman rho labelled descriptive only (no inference);
+    two scatter PNGs in docs/results/figures/ (matplotlib 3.11.2, added 2 Dec 2026).
   - Prompt system_v1 (src/agent/prompts/system_v1.txt): lists every file in data/context/
     and names manual.md and payments-readme.md as documentation; its task message drops
     v0's "data is available at data/context/payments.csv" sentence. system_v0 unchanged.
@@ -87,7 +102,8 @@ agents, and how do they relate to uncertainty and correctness during execution?
     protocol v1; 28 Nov low thinking / 4096 tokens (5 max_steps, ~2x tokens).
     No wrong answer was a format-only mismatch.
   - Results: rep5-v1 (30 Nov 2026) summary in docs/results/rep5-v1_summary.md — 5/50
-    correct, exploratory.
+    correct, exploratory; with checkpoint hit rates and an uncertainty-vs-correctness section
+    (rho -0.42, n=10; rho -0.79, n=6; descriptive only; 2 consistently wrong tasks).
 - D5 decided 23 Nov 2026 (execution isolation): real runs happen on the Windows laptop.
   - The agent's working folder sits outside the repo.
   - Answer files are never inside the working folder.

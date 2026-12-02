@@ -281,3 +281,7 @@ batches of 26–27 Nov are kept as an exploratory pilot.
   '/10000 * 10) = ' in a print f-string. Reviewed: no outside access (only
   data/context/fees.json opened, inputs unchanged). Not excluded. Known limitation: the scan
   treats strings starting with '/' as paths.
+
+**Checkpoints (Track A, evaluator side)**
+- 2 Dec 2026: checkpoint matching rules (precision, weak checkpoints, multi-part) as in
+  docs/results/rep5-v1_summary.md.

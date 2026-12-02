@@ -74,7 +74,75 @@ The one `api_failed` run (task 1871, run 4) failed at step 4 after 5 attempts
   relate uncertainty to. It cannot support conclusions about the uncertainty–correctness
   relationship.
 
+## Checkpoints (intermediate-step correctness; exploratory)
+
+Computed 2 Dec 2026 by `scripts/score_checkpoints.py` (evaluator side, offline) on the 6 tasks
+of the feasibility study (5, 49, 1305, 1753, 1871, 2697). The 30 checkpoints are the objectively
+checkable intermediate steps of `research/feasibility/reference_tasks.md`; each has an oracle in
+`src/eval/checkpoints.py` that computes the true value from the context files (never from stored
+answers). No true values are given here.
+
+**How to read a hit.** A checkpoint is *hit* in a run if its true value appears in the printed
+output of any code step, i.e. in what the model saw. **"Not hit" does not mean the step was
+wrong:** the model may have computed it wrongly, or never reached or printed that step, or printed
+it in a form the matcher does not recognise. A hit does not prove the model used the value.
+Output beyond the 2,000-character observation limit was never seen by the model and is not matched.
+
+### Hit rates, rep5-v1 (mean over 5 runs)
+
+"Main" = non-weak checkpoints. Weak checkpoints are reported separately and are not in the main
+rate.
+
+| Task | Main checkpoints | Main hit rate | Weak checkpoint | Weak hit rate |
+|---|---|---|---|---|
+| 5 | 2 | 0.400 | 5.3 | 1.000 |
+| 49 | 6 | 0.233 | 49.8 | 1.000 |
+| 1305 | 4 | 0.250 | none | n/a |
+| 1753 | 5 | 0.080 | none | n/a |
+| 1871 | 6 | 0.067 | none | n/a |
+| 2697 | 4 | 0.050 | 2697.6 | 0.400 |
+
+Hits per checkpoint (of 5 runs): 5.1: 0, 5.2: 4 · 49.1: 0, 49.2: 2, 49.3: 5, 49.4: 0, 49.5: 0,
+49.6: 0 · 1305.1: 5, 1305.2: 0, 1305.3: 0, 1305.4: 0 · 1753.1: 2, 1753.2–1753.5: 0 · 1871.1: 1,
+1871.2–1871.4: 0, 1871.5: 1, 1871.6: 0 · 2697.1: 1, 2697.2–2697.4: 0.
+
+### Matching rules (decided 2 Dec 2026)
+
+- **Numbers** match at the precision printed: |printed − true| ≤ half a unit of the last printed
+  digit. Integers (counts, IDs) must match exactly.
+- **Precision floor:** a non-integer true value must be printed with a decimal point and at least
+  min(3, significant digits of the true value, taken at 6 decimals) significant digits. A coarse
+  rounding does not count: e.g. a 1-decimal rounding of a 6-decimal average is not a hit. (Before
+  this rule, 5 of 5 runs "hit" the average-fee checkpoint of task 1305 through such a rounding;
+  with it, 0 of 5.)
+- **Lists / sets** need every item, exactly: one printed group (a bracket, brace or parenthesis
+  group, or one line) must equal the true set. A superset or a list split over two groups does
+  not count.
+- **Per-key values** (e.g. a count per country) need every key with its value, as `key value`,
+  `key: value` or a table row.
+- **Weak checkpoints** (5.3, 49.8, 2697.6) are a single token (a country code or ACI letter),
+  which can be printed for other reasons (e.g. any country table contains every code). They are
+  kept in `runs/checkpoints.csv` with `weak = 1`, reported separately and excluded from the main
+  hit rate.
+- **Multi-part steps:**
+  - 5.1 and 49.1: the number of rows only (not the column count).
+  - 1753.1 and 1871.1: the merchant record (account type, capture delay, MCC, acquirer); 1871.1
+    also the card scheme, rate and fixed amount of fee rule 384.
+  - 1871.4: the January merchant/month rule set (it contains rule 384).
+  - 1871.5 and 2697.4: both the transaction count and the volume.
+  - 1871.6: the delta only (a closed-form computation never prints old and new totals).
+  - Fraud level counts as a percentage or as a ratio.
+
+### Limits
+
+- One matcher decision can move a rate: for example the precision floor changed the main hit
+  rate of task 1305 from 0.500 to 0.250. Results are exploratory (10 exposed dev tasks).
+- Values printed in unusual formats (e.g. with a thousands separator, or a pandas table whose key
+  column is not first) can be missed.
+- Checkpoint 2697.6 uses the study's "mean" fee convention.
+
 ## Source files (git-ignored, on the laptop)
 
-`runs/scores.csv`, `runs/uncertainty.csv` (rows with `batch_id = rep5-v1`), and per run
+`runs/scores.csv`, `runs/uncertainty.csv`, `runs/checkpoints.csv` (rows with
+`batch_id = rep5-v1`), and per run
 `runs/<run_id>.manifest.json`, `.jsonl` (steps) and `.calls.jsonl` (API calls).

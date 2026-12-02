@@ -141,6 +141,51 @@ Hits per checkpoint (of 5 runs): 5.1: 0, 5.2: 4 · 49.1: 0, 49.2: 2, 49.3: 5, 49
   column is not first) can be missed.
 - Checkpoint 2697.6 uses the study's "mean" fee convention.
 
+## Uncertainty vs correctness (exploratory, descriptive only)
+
+Computed 2 Dec 2026 by `scripts/analyze_rep5.py` (evaluator side, offline), which joins
+`runs/uncertainty.csv`, `runs/scores.csv` and `runs/checkpoints.csv` for batch `rep5-v1`.
+Uncertainty and distinct answers as defined above; share correct = correct runs / 5 (no answer
+counts as not correct); main checkpoint hit rate as in the Checkpoints section (6 tasks only).
+
+| Task | Uncertainty | Distinct answers | Final share correct | Main checkpoint hit rate |
+|---|---|---|---|---|
+| 5 | 0.0 | 1 | 1.0 | 0.400 |
+| 49 | 0.0 | 1 | 0.0 | 0.233 |
+| 70 | 0.4 | 2 | 0.0 | n/a |
+| 1273 | 0.2 | 2 | 0.0 | n/a |
+| 1305 | 0.2 | 2 | 0.0 | 0.250 |
+| 1464 | 0.0 | 1 | 0.0 | n/a |
+| 1681 | 0.4 | 3 | 0.0 | n/a |
+| 1753 | 0.8 | 5 | 0.0 | 0.080 |
+| 1871 | 0.4 | 3 | 0.0 | 0.067 |
+| 2697 | 0.8 | 5 | 0.0 | 0.050 |
+
+**Spearman rank correlations — descriptive only, no inference** (no p-values; far too few tasks):
+
+| Pair | ρ | n |
+|---|---|---|
+| Uncertainty vs final share correct | −0.42 | 10 |
+| Uncertainty vs main checkpoint hit rate | −0.79 | 6 |
+
+**Consistently wrong** (uncertainty 0, never correct): 2 tasks (49, 1464).
+
+![Uncertainty vs final-answer share correct, 10 tasks](figures/rep5-v1_uncertainty_vs_final.png)
+
+![Uncertainty vs main checkpoint hit rate, 6 tasks](figures/rep5-v1_uncertainty_vs_checkpoints.png)
+
+**Observations** (associations in this batch only; no causal claims):
+
+- Agreement across runs did not go together with correctness: uncertainty was 0 for the one task
+  that was always correct (5) and for two tasks that were always wrong (49, 1464).
+- Only one task was ever correct, so final share correct is 0 for 9 of 10 tasks; the negative
+  ρ for final correctness mostly reflects where that single correct task sits, not a trend
+  across tasks.
+- Across the 6 checkpoint tasks, higher uncertainty went together with fewer checkpoint hits; the
+  two tasks with the most varied answers (1753, 2697) had among the lowest hit rates. This may
+  simply reflect task difficulty and rests on 6 tasks.
+- All results are exploratory: 10 exposed dev tasks, 5 runs each, one model and one setting.
+
 ## Source files (git-ignored, on the laptop)
 
 `runs/scores.csv`, `runs/uncertainty.csv`, `runs/checkpoints.csv` (rows with
